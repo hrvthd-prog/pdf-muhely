@@ -20,6 +20,7 @@ alfülein vannak (döntés: `kepek-pdf-terv.md` 13.2).
 | Eszközök → Összefűzés, Raszterizálás | eseti PDF-műveletek |
 | Eszközök → MD → DOCX | **Markdown-fájlból szerkeszthető Word-irat** (.md → .docx) |
 | Eszközök → DOCX-tisztítás | Word-dokumentumokból a **szerző, az utolsó módosító és minden eredet-nyom törlése** (lásd lent) |
+| Eszközök → E-papír | a kijelölt PDF-ek **együttes tömörítése az e-papír 25 MB-os melléklet-összkorlátja alá**: körönként erősebb lépcső, a legnagyobb fájllal kezdve, amíg az összeg befér; a mellékletek egy választott másik mappába kerülnek, az eredetiek nem változnak |
 
 A program **megjegyzi** az utoljára használt munkamappát, az alapértelmezett
 dolgozót, a mellékletek mappáját és az Iktatóban választott doktípust

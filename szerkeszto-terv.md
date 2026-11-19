@@ -1313,3 +1313,24 @@ beágyazott fájl, helyi link) — a törzs **bájtra** a várt (csak a szerző/
 más), a képek képpontjai azonosak, a második futás azonos kimenetet ad; valódi
 python-docx-irat is (ha a modul fent van): nincs benne a név, a „python-docx” és a
 „Macintosh Word”, a python-docx újra megnyitja, a többi rész azonos.
+
+## 26. E-papír: mellékletek összmérete 25 MB alá (2026-11-19)
+
+Az e-papír beadványhoz legfeljebb **25 MB összméretű** melléklet csatolható. Eszközök →
+E-papír: a kijelölt PDF-ek (a lista, vagy Tallózással máshonnan) együtt férjenek be.
+
+- **Újrahasznosítás, nem új tömörítő:** a `SHRINK_STEPS` lépcsői, egy lépcső
+  `shrink_once` (a `shrink_steps` is ezt hívja). Az új mag `shrink_total_steps`.
+- **Körök:** 1. kör = 1. lépcső minden fájlra, a **legnagyobbal kezdve**; minden fájl
+  után összegez, és **amint az összeg befért, megáll** — a kis fájlok így érintetlenek
+  maradhatnak. Minden lépcső az **eredetiből** dolgozik (nincs halmozódó romlás), és
+  csak akkor cserél, ha kisebb lett. Négy kör után jelzi, ha így sem fért be (bontás).
+- **Kimenet:** választott, a forrásoktól **eltérő** mappába, változatlan névvel (az
+  e-papírhoz onnan csatolható minden); az eredeti nem íródik felül, nincs „előző
+  példány”. Azonos nevű kijelölt fájlokat elutasít.
+- **Korlát:** `EPAPIR_LIMIT = 25_000_000`, tizedes, mint az `UPLOAD_LIMIT`.
+- **Ismert korlát:** after()-lánc (mint a `shrink_later`): egy lépcső alatt (1–3 s) a
+  felület áll. Ha zavar, a köteg is mehet külön folyamatba a `shrink_process` mintájára.
+- Ellenőrzés: önteszt (korlát alatt nincs munka; a legnagyobbal kezd és az összegnél
+  megáll; elérhetetlen korlátnál négy kör), GUI-teszt (másik mappába ír, az eredeti
+  marad, a forrásmappát elutasítja), felületfotó: `tools/ui-kep.py 9`.

@@ -2040,6 +2040,32 @@ try:
            and "szöveg".encode() in z.read("word/document.xml"), z.namelist())
     ck("a napló jelzi az eredményt", "1/1 fájl megtisztítva" in dt.log.get("1.0", "end"), msgs)
 
+    # E-papír: a kijelölt PDF-ek összmérete a korlát alá, másik mappába; az eredeti marad.
+    et = app.tabs["E-papír"]
+    etd, eki = mkdir(TMP, "epapir-be"), mkdir(TMP, "epapir-ki")
+    noisy_pdf(os.path.join(etd, "Nagy.pdf"))
+    empty_pdf(os.path.join(etd, "Kicsi.pdf"))
+    et.set_folder(etd)
+    et.lb.selection_set(0, "end")
+    et._sum()
+    eredeti = os.path.getsize(os.path.join(etd, "Nagy.pdf"))
+    ck("az E-papír az Eszközök alatt van, és összegzi a kijelölést",
+       et.master is app.tools and "Kijelölve: 2 fájl" in et.total.get(), et.total.get())
+    regi_lim = pm.EPAPIR_LIMIT
+    pm.EPAPIR_LIMIT = eredeti - 1                  # a zajos PDF így épp nem fér be
+    msgs.clear()
+    et._run(etd)
+    ck("a forrás mappájába nem ír (az eredeti nem íródhat felül)",
+       msgs and "Felülírás" in str(msgs[-1]), msgs[-1:])
+    et._run(eki)
+    ck("az E-papír a másik mappába tömörít, az eredeti érintetlen",
+       wait(lambda: "Összesen" in et.log.get("1.0", "end"))
+       and "befér" in et.log.get("1.0", "end")
+       and os.path.getsize(os.path.join(eki, "Nagy.pdf")) < eredeti
+       == os.path.getsize(os.path.join(etd, "Nagy.pdf"))
+       and os.path.exists(os.path.join(eki, "Kicsi.pdf")), et.log.get("1.0", "end"))
+    pm.EPAPIR_LIMIT = regi_lim
+
     ck("a fejléc verzió-dátum felirata ráhagyással rajzolódik (GDI-skálázás)",
        pm.DPI_SLACK > 0)
 

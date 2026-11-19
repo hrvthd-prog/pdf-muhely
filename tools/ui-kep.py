@@ -11,6 +11,7 @@ működést méri, a megjelenést nem.
     python tools/ui-kep.py 7 kereses.png search  # 7: Szerkesztés egy eszközzel, mintairaton:
                                                  #    box, search, pii, decor, form, ocr
     python tools/ui-kep.py 8 docx.png            # 8: Eszközök → DOCX-tisztítás, futás után
+    python tools/ui-kep.py 9 epapir.png          # 9: Eszközök → E-papír, kijelöléssel
 
 A valódi beállításfájlokhoz nem nyúl: a script_dir-t ideiglenes mappára irányítja.
 """
@@ -127,6 +128,13 @@ if tab_i == 8:                                  # Eszközök: DOCX-tisztítás, 
     app.update()
     dt.lb.selection_set(0, "end")
     dt._run()
+if tab_i == 9:                                  # Eszközök: E-papír, kijelöléssel
+    app.worker.set("Kiss Anna")
+    app._worker_commit()
+    et = app.tabs["E-papír"]
+    app.show(et)
+    et.lb.selection_set(0, "end")
+    et._sum()
 if tab_i == 6:                                  # Szerkesztés: Bekezdés formázása
     d = P.open()
     pg = d.new_page(width=595, height=842)

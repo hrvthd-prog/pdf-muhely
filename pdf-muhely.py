@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 PDF Műhely – egyesített offline eszköztár.
-Fülek: Arckép elhelyezés | Összefűzés | Összeállító | Raszterizálás | DOCX-tisztítás |
+Fülek: Arckép elhelyezés | Összefűzés | Összeállító | Raszterizálás | DOCX-tisztítás | E-papír |
        Iktató | Áttekintő
 Függőség: pymupdf (a tkinter a Python része). Semmilyen hálózati műveletet nem végez.
 
@@ -278,17 +278,47 @@ def shrink_steps(data: bytes, limit: int = UPLOAD_LIMIT):
     best = data
     for dpi, q in SHRINK_STEPS:
         yield dpi, q
-        doc = pymupdf.open("pdf", data)
-        try:
-            doc.rewrite_images(dpi_threshold=dpi + 10, dpi_target=dpi, quality=q)
-            out = doc.tobytes(garbage=4, deflate=True)
-        finally:
-            doc.close()
+        out = shrink_once(data, dpi, q)
         if len(out) < len(best):
             best = out
         if len(out) <= limit:
             return out, (dpi, q)
     return best, None
+
+
+def shrink_once(data: bytes, dpi: int, q: int) -> bytes:
+    """Egy lépcső: a beágyazott képek újrakódolása (DPI, JPEG-minőség)-re."""
+    doc = pymupdf.open("pdf", data)
+    try:
+        doc.rewrite_images(dpi_threshold=dpi + 10, dpi_target=dpi, quality=q)
+        return doc.tobytes(garbage=4, deflate=True)
+    finally:
+        doc.close()
+
+
+# ponytail: tizedes 25 MB, mint az UPLOAD_LIMIT — az e-papír beadvány mellékleteinek
+# ÖSSZMÉRETE legfeljebb ennyi lehet. Ha kiderül, hogy MiB, lazítható 25 * 1024 * 1024-re.
+EPAPIR_LIMIT = 25_000_000
+
+
+def shrink_total_steps(datas, limit: int = EPAPIR_LIMIT):
+    """Több PDF együttes tömörítése, amíg az ÖSSZMÉRETÜK a korlát alá nem fér.
+    Körönként a SHRINK_STEPS következő lépcsője; a körön belül a legnagyobb fájl
+    elöl, és amint az összeg befért, megáll — a kisebb fájlok így érintetlenek
+    maradhatnak. Minden lépcső az EREDETIBŐL dolgozik (nincs halmozódó
+    minőségromlás), és csak akkor cserél, ha kisebb lett. Generátor: minden
+    tömörítés ELŐTT (kör, index, DPI, minőség)-et ad; a végeredmény a
+    StopIteration értéke: (bájtlista, befért-e)."""
+    outs = list(datas)
+    for kor, (dpi, q) in enumerate(SHRINK_STEPS, 1):
+        for i in sorted(range(len(outs)), key=lambda i: -len(outs[i])):
+            if sum(map(len, outs)) <= limit:
+                return outs, True
+            yield kor, i, dpi, q
+            new = shrink_once(datas[i], dpi, q)
+            if len(new) < len(outs[i]):
+                outs[i] = new
+    return outs, sum(map(len, outs)) <= limit
 
 
 def shrink_pdf(data: bytes, limit: int = UPLOAD_LIMIT):
@@ -2791,6 +2821,175 @@ class DocxTab(ttk.Frame):
         if ok < len(names):
             messagebox.showwarning("Hiba", "Nem minden fájl sikerült — lásd a naplót.\n"
                                            "(Megnyitott Word-fájlt előbb zárd be.)")
+
+
+# ─────────────────────── Eszközök: e-papír (összméret 25 MB alá) ───────────────────────
+class EpapirTab(ttk.Frame):
+    """A kijelölt PDF-ek együttes tömörítése az e-papír 25 MB-os melléklet-
+    összkorlátja alá (shrink_total_steps). Az eredetiek érintetlenek: a kész
+    mellékletek egy választott, MÁSIK mappába kerülnek, ugyanazzal a névvel."""
+
+    def __init__(self, master, app):
+        super().__init__(master)
+        self.app = app
+        self.folder, self.subdirs = script_dir(), ()
+        self._build()
+
+    def _build(self):
+        top = ttk.Frame(self)
+        top.pack(fill="both", expand=True, padx=10, pady=10)
+        box = ttk.LabelFrame(top, text="Az e-papír mellékletei (PDF)")
+        box.pack(fill="both", expand=True)
+        inner = ttk.Frame(box)
+        inner.pack(fill="both", expand=True, padx=6, pady=6)
+        self.lb = tk.Listbox(inner, selectmode="extended", exportselection=False, height=8)
+        sb = ttk.Scrollbar(inner, orient="vertical", command=self.lb.yview)
+        self.lb.configure(yscrollcommand=sb.set)
+        self.lb.pack(side="left", fill="both", expand=True)
+        sb.pack(side="right", fill="y")
+        self.lb.bind("<<ListboxSelect>>", lambda e: self._sum())
+        r = ttk.Frame(box)
+        r.pack(fill="x", padx=6, pady=(0, 6))
+        ttk.Button(r, text="Frissítés", command=self.refresh).pack(side="left")
+        ttk.Button(r, text="Mind kijelöl",
+                   command=lambda: (self.lb.selection_set(0, tk.END), self._sum())
+                   ).pack(side="left", padx=4)
+        ttk.Button(r, text="Tallózás…", command=self._browse).pack(side="left")
+
+        self.total = tk.StringVar(value="")
+        ttk.Label(top, textvariable=self.total).pack(anchor="w", pady=(8, 0))
+        opt = ttk.Frame(top)
+        opt.pack(fill="x", pady=8)
+        ttk.Label(opt, foreground="#555", text=(
+            "Körönként erősebb képtömörítés, a legnagyobb fájllal kezdve, amíg az "
+            f"összméret {mb(EPAPIR_LIMIT)} alá nem fér.\nAz eredetiek nem változnak: "
+            "a mellékletek egy választott másik mappába kerülnek.")).pack(side="left")
+        self.go = ttk.Button(opt, text=f"Tömörítés {mb(EPAPIR_LIMIT)} alá…", command=self._run)
+        self.go.pack(side="right")
+        self.log = tk.Text(top, height=10, wrap="none", state="disabled", bg="#f7f7f7")
+        self.log.pack(fill="both", expand=True)
+
+    def set_folder(self, folder, subdirs=()):
+        self.folder, self.subdirs = folder, tuple(subdirs)
+        self.refresh()
+
+    def set_worker(self, name, force=False):
+        self.set_folder(*self.app.list_target())
+
+    def refresh(self):
+        self.lb.delete(0, tk.END)
+        for f in list_files_in(self.folder, (".pdf",), self.subdirs):
+            self.lb.insert(tk.END, f)
+        self._sum()
+
+    def _browse(self):
+        """Máshonnan is: a teljes út kerül a listára, kijelölve."""
+        for p in filedialog.askopenfilenames(title="PDF-ek hozzáadása", initialdir=self.folder,
+                                             filetypes=[("PDF fájlok", "*.pdf")]):
+            self.lb.insert(tk.END, p)
+            self.lb.selection_set(tk.END)
+        self._sum()
+
+    def _paths(self):
+        # os.path.join a Tallózással felvett teljes utat változatlanul hagyja
+        return [os.path.join(self.folder, self.lb.get(i)) for i in self.lb.curselection()]
+
+    def _sum(self):
+        try:
+            n = sum(os.path.getsize(p) for p in self._paths())
+        except OSError:
+            n = 0
+        k = len(self.lb.curselection())
+        self.total.set(f"Kijelölve: {k} fájl, {mb(n)} / {mb(EPAPIR_LIMIT)}"
+                       + (" — tömöríteni kell" if n > EPAPIR_LIMIT else "") if k else "")
+
+    def _write_log(self, txt):
+        self.log.configure(state="normal")
+        self.log.insert(tk.END, txt + "\n")
+        self.log.see(tk.END)
+        self.log.configure(state="disabled")
+        self.update_idletasks()
+
+    def _run(self, dst_dir=None):
+        paths = self._paths()
+        if not paths:
+            messagebox.showwarning("Nincs kijelölve fájl", "Jelölj ki legalább egy PDF-et.")
+            return
+        names = [os.path.basename(p) for p in paths]
+        if len({n.lower() for n in names}) < len(names):
+            messagebox.showerror("Azonos nevek", "Két kijelölt fájlnak ugyanaz a neve — "
+                                 "egy mappába nem kerülhetnek. Nevezd át az egyiket.")
+            return
+        dst_dir = dst_dir or filedialog.askdirectory(
+            title="Hová kerüljenek a tömörített mellékletek?", initialdir=self.folder)
+        if not dst_dir:
+            return
+        same = os.path.normcase(os.path.abspath(dst_dir))
+        if any(os.path.normcase(os.path.dirname(os.path.abspath(p))) == same for p in paths):
+            messagebox.showerror("Felülírás", "Válassz a forrásoktól eltérő mappát — "
+                                 "az eredetiek nem íródhatnak felül.")
+            return
+        try:
+            datas, pages = [], []
+            for p in paths:
+                with open(p, "rb") as f:
+                    datas.append(f.read())
+                d = open_checked(p)
+                pages.append(d.page_count)
+                d.close()
+        except Exception as e:
+            messagebox.showerror("Hiba", f"{type(e).__name__}: {e}")
+            return
+        self.log.configure(state="normal")
+        self.log.delete("1.0", tk.END)
+        self.log.configure(state="disabled")
+        self._write_log(f"{len(paths)} fájl, összesen {mb(sum(map(len, datas)))} "
+                        f"(korlát: {mb(EPAPIR_LIMIT)})")
+        self.go.state(["disabled"])
+        g = shrink_total_steps(datas, EPAPIR_LIMIT)
+
+        # ponytail: after()-lánc, mint a shrink_later — egy lépcső alatt (1–3 s) a
+        # felület áll. Ha zavar: a köteget is külön folyamatba (shrink_process mintájára).
+        def tick():
+            try:
+                kor, i, dpi, q = next(g)
+            except StopIteration as s:
+                self._finish(paths, datas, pages, dst_dir, *s.value)
+                return
+            except Exception as e:
+                traceback.print_exc()
+                self.go.state(["!disabled"])
+                self._write_log(f"✗ Hiba: {type(e).__name__}: {e}")
+                messagebox.showerror("Hiba", f"{type(e).__name__}: {e}")
+                return
+            self._write_log(f"  {kor}. kör — {names[i]}: {dpi} DPI, Q{q}")
+            self.app.status(f"E-papír: {kor}. kör, {names[i]}")
+            self.after(1, tick)                # a lépcső munkája a KÖVETKEZŐ next()-ben fut
+
+        self.after(1, tick)
+
+    def _finish(self, paths, datas, pages, dst_dir, outs, ok):
+        self.go.state(["!disabled"])
+        try:
+            for p, old, out, n in zip(paths, datas, outs, pages):
+                write_pdf_verified(out, os.path.join(dst_dir, os.path.basename(p)), n)
+                self._write_log(f"✓ {os.path.basename(p)}: {mb(len(old))}"
+                                + (f" → {mb(len(out))}" if out is not old else " (változatlan)"))
+        except Exception as e:
+            traceback.print_exc()
+            self._write_log(f"✗ Hiba a kiírásnál: {type(e).__name__}: {e}")
+            messagebox.showerror("Hiba", f"{type(e).__name__}: {e}")
+            return
+        total = sum(map(len, outs))
+        self._write_log(f"\nÖsszesen: {mb(total)} — "
+                        + ("befér a korlátba." if ok else
+                           f"a legerősebb lépcső után is {mb(EPAPIR_LIMIT)} fölött."))
+        self.app.status(f"E-papír: {mb(total)} → {dst_dir}")
+        if not ok:
+            messagebox.showwarning("A korlát fölött maradt",
+                                   f"A mellékletek együtt {mb(total)}, a korlát {mb(EPAPIR_LIMIT)}.\n\n"
+                                   "Bontsd két beadványra, vagy hagyj el mellékletet.")
+        self.app.refresh_all()
 
 
 # ─────────────────────── Eszközök: szerkesztés (PDF-szerkesztő) ───────────────────────
@@ -13727,12 +13926,13 @@ class App(tk.Tk):
             "Raszterizálás": RasterTab(self.tools, self),
             "MD → DOCX": MdDocxTab(self.tools, self),
             "DOCX-tisztítás": DocxTab(self.tools, self),
+            "E-papír": EpapirTab(self.tools, self),
         }
         for i, name in enumerate(("Összeállító", "Iktató", "Áttekintő"), 1):
             self.nb.add(self.tabs[name], text=f"{i} · {name}")
         self.nb.add(self.tools, text="Eszközök")
         for name in ("Arckép elhelyezés", "Szerkesztés", "Összefűzés", "Raszterizálás",
-                     "MD → DOCX", "DOCX-tisztítás"):
+                     "MD → DOCX", "DOCX-tisztítás", "E-papír"):
             self.tools.add(self.tabs[name], text=name)
         self.nb.bind("<<NotebookTabChanged>>", self._tab_changed)
         self.tools.bind("<<NotebookTabChanged>>", self._tab_changed)
@@ -14424,6 +14624,24 @@ def _selftest() -> int:
     ck("lépcsőnként halad, és megáll, amint befért", seen[-1] == step and len(seen) <= 4, seen)
     ck("ha már az első lépcső elég, ott megáll",
        shrink_pdf(small, limit=len(small))[1] == SHRINK_STEPS[0])
+
+    def total_run(datas, limit):
+        seen, g = [], shrink_total_steps(datas, limit)
+        try:
+            while True:
+                seen.append(next(g))
+        except StopIteration as s:
+            return seen, s.value
+    seen, (outs, fit) = total_run([small, raw], EPAPIR_LIMIT * 9)
+    ck("e-papír: korlát alatt nincs tömörítés, a bájtok azonosak",
+       not seen and fit and outs[0] is small and outs[1] is raw, seen)
+    seen, (outs, fit) = total_run([small, raw, raw], len(small) + 2 * len(raw) - 1)
+    ck("e-papír: a legnagyobbal kezd, és megáll, amint az ÖSSZEG befért",
+       fit and [s[:2] for s in seen] == [(1, 1)] and outs[0] is small and outs[2] is raw
+       and len(outs[1]) < len(raw), seen)
+    seen, (outs, fit) = total_run([raw], 1000)
+    ck("e-papír: elérhetetlen korlátnál minden kört végigjár, és jelzi",
+       not fit and [s[0] for s in seen] == [1, 2, 3, 4] and len(outs[0]) < len(raw), seen)
     with tempfile.TemporaryDirectory() as td:
         be, ki = os.path.join(td, "be.pdf"), os.path.join(td, "ki.pdf")
         with open(be, "wb") as f:
