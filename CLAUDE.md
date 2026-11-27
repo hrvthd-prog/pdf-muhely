@@ -8,7 +8,8 @@ Egyfájlos, offline tkinter + pymupdf eszköztár (`pdf-muhely.py`), a DocGen
 testvére: a nyomtatás–aláírás–szkennelés utáni lépések (Összeállító, Iktató,
 Áttekintő). Használat: `README.md`. A döntések indoklása: `kepek-pdf-terv.md`,
 11. fejezet (a dolgozónkénti két alkönyvtár: 12. fejezet), az Összeállítóé (a volt
-Szétvágás és Képek → PDF) `szetvago-terv.md`, 14–15. fejezet, a PDF-szerkesztőé
+Szétvágás és Képek → PDF) `szetvago-terv.md`, 14–15. fejezet (a Szabad
+összeállításé: 18.), a PDF-szerkesztőé
 és a TAJ-szabályoké `szerkeszto-terv.md`, 14–21. és 23. (a bővítési javaslatok: 22.,
 az MD → DOCX konvertáló: 24., a DOCX-tisztítás: 25., az E-papír 25 MB: 26.), a
 közös felületi döntéseké `kepek-pdf-terv.md` 13.7 és 19. — **új döntést a

@@ -406,3 +406,27 @@ Három döntés:
 
 **Mikor segít:** DocGen-PDF (van szövegrétege) vagy OCR-es szkenner. Tiszta
 szkennelt kötegen nem — ott a számbillentyűs címkézés marad (14.2).
+
+## 18. Szabad összeállítás (2026-11-27)
+
+A felhasználó kérése: az Összeállító szerkesztése (oldalak törlése, hozzáadása,
+forgatása, sorrendje) a munkafolyamaton kívül is, úgy, hogy a kimenet **nevét és
+helyét maga adja meg** — ne a dolgozói mappa és a doktípus képezze.
+
+- **Új alfül az Eszközök alatt** (`FreeComposerTab`), az Összeállító
+  alosztálya: a rács, a vonszolás, a forgatás, a nagyító és a képoldal-beállítás
+  ugyanaz a kód (`_build_grid`), csak a jobb panel (dolgozó, paletta, Kimenet)
+  marad el. Az Eszközök végére került, hogy a meglévő fülsorszámok ne csússzanak.
+- **A név és a hely: a Windows „Mentés másként” ablaka** — megszokott, maga
+  kérdez rá a felülírásra, és nem kell saját név-/mappamezőt validálni. A mappa
+  megmarad (`emlekezet.json`, `szabad_mentes`).
+- **A rács minden oldala egy PDF**, a rács sorrendjében; címke nincs, a
+  Backspace nem csinál semmit.
+- **Nem iktatás:** nincs napló, DocGen-bélyeg, fájlnév-metodika és automatikus
+  5 MB-os tömörítés (a napló csak jelzi a korlát fölötti méretet; tömöríteni az
+  E-papír fül tud). Ezért nincs Visszavonás sem, és az oldalak mentés után a
+  rácsban maradnak — újra menthetők máshová.
+- **A forrás felülírható** („töröltem két lapot, mentsd vissza”): a kiírás előtt
+  a források és a nagyító bezárulnak, a kiírás `.part` + atomi csere
+  (`write_pdf_verified`), utána a rács az új fájl oldalaiból töltődik újra, mert a
+  régi oldalszámok már nem érvényesek.

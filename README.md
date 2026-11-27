@@ -21,6 +21,7 @@ alfülein vannak (döntés: `kepek-pdf-terv.md` 13.2).
 | Eszközök → MD → DOCX | **Markdown-fájlból szerkeszthető Word-irat** (.md → .docx) |
 | Eszközök → DOCX-tisztítás | Word-dokumentumokból a **szerző, az utolsó módosító és minden eredet-nyom törlése** (lásd lent) |
 | Eszközök → E-papír | a kijelölt PDF-ek **együttes tömörítése az e-papír 25 MB-os melléklet-összkorlátja alá**: körönként erősebb lépcső, a legnagyobb fájllal kezdve, amíg az összeg befér; a mellékletek egy választott másik mappába kerülnek, az eredetiek nem változnak |
+| Eszközök → Szabad összeállítás | az Összeállító oldalszerkesztése (hozzáadás, sorrend, forgatás, törlés, nagyító) címkék és dolgozó nélkül: a rács egy PDF lesz, a **nevét és a helyét te adod meg** (Mentés másként…) |
 
 A program **megjegyzi** az utoljára használt munkamappát, az alapértelmezett
 dolgozót, a mellékletek mappáját és az Iktatóban választott doktípust
@@ -411,6 +412,17 @@ Egy köteg = egy dolgozó iratai (szkenneléskor így kell összerakni).
 A PDF-oldalak veszteségmentesen kerülnek az iratba (a forgatás csak `/Rotate`);
 a képoldalakra a „Képoldalak” minőség, a szürkeárnyalat és az A4-illesztés hat.
 A forrás köteg-PDF változatlan marad.
+
+## Szabad összeállítás (Eszközök)
+
+Ugyanaz a rács, mint az Összeállítóban — PDF és kép hozzáadása, vonszolásos
+sorrend, ↺/↻ forgatás, törlés, nagyító, képoldal-beállítások —, de címke, dolgozó
+és iktatás nélkül. A **Mentés másként…** a rács minden oldalát egy PDF-be írja, a
+név és a hely a Windows mentőablakában adható meg (a már létező fájl felülírását
+az ablak kérdezi meg). Maga a forrás-PDF is felülírható: ekkor a rács az új fájl
+oldalait mutatja. Nincs napló, DocGen-bélyeg és automatikus 5 MB-os tömörítés
+(a napló jelzi, ha a fájl a korlát fölött van); az oldalak mentés után a rácsban
+maradnak. Döntések: `szetvago-terv.md` 18.
 
 ## Adatfájlok — mi hol él
 

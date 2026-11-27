@@ -12152,6 +12152,12 @@ class ComposerTab(ttk.Frame):
     after()-láncban, oldalanként futnak, így a felület élő marad (és a PyMuPDF
     szálbiztonsága sem kérdés)."""
 
+    EMPTY_HINT = ("Nincs oldal.\nAdj hozzá PDF-et vagy képeket — a sorrend vonszolással "
+                  "állítható.\nJelöld ki az oldalakat, és nyomj a Doktípus listában a "
+                  "típusra.\nCtrl+kattintás: több oldal · Shift+kattintás: tartomány · "
+                  "dupla kattintás: nagyítás")
+    INFO_HINT = "címke: a Doktípus listából · dupla kattintás: nagyítás"
+
     def __init__(self, master, app):
         super().__init__(master)
         self.app = app
@@ -12187,10 +12193,16 @@ class ComposerTab(ttk.Frame):
         # A jobb panel görgethető: 940x620-as (minimális) ablakban 647 px kellett és
         # 466 jutott — az Utótag mező és az „arckép rajta” jelölő levágódott (mérve).
         _shell, right = scroll_panel(self, PANEL_W, side="right", padx=(0, 8))
+        self._build_grid()
+        self._build_panel(_shell, right)
+
+    def _build_grid(self):
+        """A bal oldal — eszközsor, rács, képbeállítások, folyamatjelző, napló. A
+        Szabad összeállítás is ezt használja, csak a jobb panel (címkék) nélkül."""
         left = ttk.Frame(self)
         left.pack(side="left", fill="both", expand=True)
 
-        bar = ttk.Frame(left)
+        self.bar = bar = ttk.Frame(left)
         bar.pack(fill="x", padx=8, pady=(8, 4))
         ttk.Button(bar, text="PDF / kép hozzáadása…", command=self._add_files).pack(side="left")
         ttk.Button(bar, text="Mappa hozzáadása…", command=self._add_dir).pack(side="left", padx=4)
@@ -12243,6 +12255,7 @@ class ComposerTab(ttk.Frame):
         self.log = tk.Text(left, height=5, wrap="none", state="disabled", bg="#f7f7f7")
         self.log.pack(fill="x", padx=8, pady=(0, 8))
 
+    def _build_panel(self, _shell, right):
         # ── jobb oldali panel: dolgozó, típuspaletta, kimenet ──
         w = ttk.LabelFrame(right, text="Dolgozó (kötegenként egy)")
         w.pack(fill="x")
@@ -12668,14 +12681,9 @@ class ComposerTab(ttk.Frame):
         c.configure(scrollregion=(0, 0, c.winfo_width(), GAP + rows * (CELL_H + GAP)))
         if not n:
             c.create_text(max(200, c.winfo_width()) / 2, 90, fill=UI["ink_soft"],
-                          justify="center", font=("Segoe UI", 11),
-                          text="Nincs oldal.\nAdj hozzá PDF-et vagy képeket — a sorrend "
-                               "vonszolással állítható.\nJelöld ki az oldalakat, és nyomj "
-                               "a Doktípus listában a típusra.\nCtrl+kattintás: több oldal · "
-                               "Shift+kattintás: tartomány · dupla kattintás: nagyítás")
+                          justify="center", font=("Segoe UI", 11), text=self.EMPTY_HINT)
         bad = sum(1 for it in self.items if it.bad)
-        self.info.set(f"{n} oldal · {len(self.sel)} kijelölve · címke: a Doktípus listából · "
-                      "dupla kattintás: nagyítás" +
+        self.info.set(f"{n} oldal · {len(self.sel)} kijelölve · {self.INFO_HINT}" +
                       (f" · {bad} nem olvasható (kimarad)" if bad else ""))
 
     # ---------------- vonszolás ----------------
@@ -13044,6 +13052,125 @@ class ComposerTab(ttk.Frame):
         self.app.status(msg)
         self._redraw()
         self._refresh_out()
+
+
+class FreeComposerTab(ComposerTab):
+    """Szabad összeállítás: az Összeállító rácsa (hozzáadás, sorrend, forgatás,
+    törlés, nagyító, képbeállítások), de címke, dolgozó és iktatás nélkül — a rács
+    minden oldala EGY PDF lesz, a nevét és a helyét a Mentés másként ablakban a
+    felhasználó adja meg. Nem iktat: nincs napló, bélyeg, 5 MB-os tömörítés, és az
+    oldalak a mentés után a rácsban maradnak (szetvago-terv.md 18.)."""
+
+    EMPTY_HINT = ("Nincs oldal.\nAdj hozzá PDF-et vagy képeket — a sorrend vonszolással "
+                  "állítható.\nA rács minden oldala egy PDF-be kerül; a nevét és a helyét "
+                  "a Mentés másként… gombnál adod meg.\nCtrl+kattintás: több oldal · "
+                  "Shift+kattintás: tartomány · dupla kattintás: nagyítás")
+    INFO_HINT = "mentés: a rács sorrendjében · dupla kattintás: nagyítás"
+
+    def _build(self):
+        self._build_grid()
+        self.btn_go = ttk.Button(self.bar, text="Mentés másként…", command=self._save)
+        self.btn_go.pack(side="right")
+
+    def refresh(self):               # nincs dolgozó- és típuslista
+        self._redraw()
+
+    def _label(self, doc_type):      # címke nincs — a Backspace se csináljon semmit
+        pass
+
+    def _refresh_out(self):
+        n = sum(1 for it in self.items if not it.bad)
+        self.btn_go.configure(text=f"Mentés másként… ({n} oldal)" if n else "Mentés másként…")
+
+    def _save(self):
+        if self._b:
+            return
+        its = [it for it in self.items if not it.bad]
+        if not its:
+            messagebox.showwarning("Nincs oldal", "Adj hozzá PDF-et vagy képet.")
+            return
+        stem = os.path.splitext(os.path.basename(its[0].path))[0]
+        dst = filedialog.asksaveasfilename(
+            title="Mentés PDF-be", defaultextension=".pdf", filetypes=[("PDF", "*.pdf")],
+            initialdir=recall("szabad_mentes", self.last_dir or self.folder),
+            initialfile=stem + ".pdf")          # a felülírást a Windows-ablak kérdezi meg
+        if not dst:
+            return
+        dst = os.path.abspath(dst)
+        if not dst.lower().endswith(".pdf"):
+            dst += ".pdf"
+        try:
+            check_path_len(dst)
+        except ValueError as e:
+            messagebox.showerror("Túl hosszú útvonal", str(e))
+            return
+        remember("szabad_mentes", os.path.dirname(dst))
+        if self.viewer:              # a nagyító nyitva tartja a forrást: felülírni nem lehetne
+            self.viewer.close()
+        _, dpi, q = PRESETS[self.preset.get()]
+        job = dict(items=its, name=os.path.basename(dst), dst=dst)
+        self._b = dict(jobs=[job], j=0, i=0, out=None, srcs={}, dpi=dpi, q=q,
+                       gray=self.gray.get(), a4=self.fit_a4.get(), cancel=False, errors=[])
+        self.log.configure(state="normal")
+        self.log.delete("1.0", tk.END)
+        self.log.configure(state="disabled")
+        self.pb.configure(maximum=len(its), value=0)
+        self.btn_go.state(["disabled"])
+        self.after(1, self._step)
+
+    def _doc_built(self, job):
+        """Kész a memóriában: a források bezárva (így maga a forrás is felülírható),
+        majd ellenőrzött, atomi kiírás."""
+        b = self._b
+        out, b["out"] = b["out"], None
+        try:
+            out.set_metadata(dict(CLEAN_META, title=os.path.splitext(job["name"])[0]))
+            pages = out.page_count
+            data = out.tobytes(garbage=4, deflate=True)
+            for d in b["srcs"].values():
+                d.close()
+            b["srcs"].clear()
+            write_pdf_verified(data, job["dst"], pages)
+        except Exception as e:
+            self._doc_failed(job, e)
+            return
+        finally:
+            out.close()
+        self._write_log(f"✔ {job['dst']} — {pages} oldal, {mb(len(data))}" +
+                        (f" · a feltöltési korlát ({mb(UPLOAD_LIMIT)}) fölött"
+                         if len(data) > UPLOAD_LIMIT else ""))
+        nc = os.path.normcase
+        if any(nc(it.path) == nc(job["dst"]) for it in self.items):
+            # A forrást írtuk felül: a rács régi oldalszámai már nem érvényesek.
+            self.items, self.sel, self.anchor = [], set(), None
+            self._add([job["dst"]])
+        b["saved"] = job["dst"]
+        self._end_batch()
+
+    def _doc_failed(self, job, e):
+        b = self._b
+        if b["out"] is not None:
+            b["out"].close()
+            b["out"] = None
+        traceback.print_exception(e)
+        b["errors"].append(f"{job['name']}: {type(e).__name__}: {e}")
+        self._write_log(f"  ⚠ {job['name']}: {type(e).__name__}: {e}")
+        self._end_batch()
+
+    def _end_batch(self):
+        b, self._b = self._b, None
+        if b["out"] is not None:
+            b["out"].close()
+        for d in b["srcs"].values():
+            d.close()
+        self.btn_go.state(["!disabled"])
+        msg = (f"✔ Mentve: {b['saved']}" if b.get("saved") else
+               "Mentés megszakítva" if b["cancel"] else "Nem sikerült menteni")
+        self.app.status(msg)
+        self._redraw()
+        self._refresh_out()
+        if b["errors"]:
+            messagebox.showerror("Mentés", "Nem sikerült:\n\n" + "\n".join(b["errors"]))
 
 
 # ───────────────────────────────── főablak ─────────────────────────────────
@@ -13927,12 +14054,13 @@ class App(tk.Tk):
             "MD → DOCX": MdDocxTab(self.tools, self),
             "DOCX-tisztítás": DocxTab(self.tools, self),
             "E-papír": EpapirTab(self.tools, self),
+            "Szabad összeállítás": FreeComposerTab(self.tools, self),
         }
         for i, name in enumerate(("Összeállító", "Iktató", "Áttekintő"), 1):
             self.nb.add(self.tabs[name], text=f"{i} · {name}")
         self.nb.add(self.tools, text="Eszközök")
         for name in ("Arckép elhelyezés", "Szerkesztés", "Összefűzés", "Raszterizálás",
-                     "MD → DOCX", "DOCX-tisztítás", "E-papír"):
+                     "MD → DOCX", "DOCX-tisztítás", "E-papír", "Szabad összeállítás"):
             self.tools.add(self.tabs[name], text=name)
         self.nb.bind("<<NotebookTabChanged>>", self._tab_changed)
         self.tools.bind("<<NotebookTabChanged>>", self._tab_changed)

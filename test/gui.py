@@ -2241,6 +2241,45 @@ try:
     pump(0.4)
     ck("Arckép: a végére görgetve a Típus legördülő látszik",
        latszik(pl.type_cbo, pl), (pl.type_cbo.winfo_rooty() - pl.winfo_rooty(), pl.winfo_height()))
+    # Szabad összeállítás: az Összeállító rácsa, a kimenet neve és helye szabadon.
+    fs = app.tabs["Szabad összeállítás"]
+    app.show(fs)
+    pump(0.3)
+    forras = os.path.join(mkdir(TMP, "szabad"), "Forrás.pdf")
+    d = P.open()
+    for i in range(3):
+        d.new_page().insert_text((50, 50), f"Lap {i}")
+    d.save(forras)
+    d.close()
+    fs._add([forras, os.path.join(imgs, "K0.jpg")])
+    wait(lambda: all(it.thumb for it in fs.items), 30)
+    fs.sel = {fs.items[0]}
+    fs._rotate(90)
+    fs.sel = {fs.items[1]}
+    fs._remove()
+    cel = os.path.join(mkdir(TMP, "szabad-ki", "al"), "Saját név")    # .pdf nélkül
+    regi_mentes = pm.filedialog.asksaveasfilename
+    pm.filedialog.asksaveasfilename = lambda **k: cel
+    fs._save()
+    wait(lambda: fs._b is None, 60)
+    d = P.open(cel + ".pdf")
+    lapok = [(p.get_text().strip(), p.rotation) for p in d]
+    d.close()
+    ck("Szabad: a megadott néven és helyen, a rács sorrendjében, forgatással",
+       lapok == [("Lap 0", 90), ("Lap 2", 0), ("", 0)], lapok)
+    ck("Szabad: az oldalak a rácsban maradnak, a gomb mutatja a számukat",
+       len(fs.items) == 3 and "(3 oldal)" in fs.btn_go.cget("text"), fs.btn_go.cget("text"))
+    pm.filedialog.asksaveasfilename = lambda **k: forras              # a forrás felülírása
+    fs._save()
+    wait(lambda: fs._b is None, 60)
+    d = P.open(forras)
+    n = d.page_count
+    d.close()
+    ck("Szabad: a forrás felülírható, a rács az új fájl oldalait mutatja",
+       n == 3 and [(it.path, it.page, it.rot) for it in fs.items] ==
+       [(forras, i, 0) for i in range(3)], (n, [(it.page, it.rot) for it in fs.items]))
+    pm.filedialog.asksaveasfilename = regi_mentes
+
     # Az Összeállító panelje a szokásos ablakban KIFÉR: ott nincs görgetősáv.
     app.geometry("1200x840")
     pump(0.5)

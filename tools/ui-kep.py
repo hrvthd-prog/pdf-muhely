@@ -12,6 +12,7 @@ működést méri, a megjelenést nem.
                                                  #    box, search, pii, decor, form, ocr
     python tools/ui-kep.py 8 docx.png            # 8: Eszközök → DOCX-tisztítás, futás után
     python tools/ui-kep.py 9 epapir.png          # 9: Eszközök → E-papír, kijelöléssel
+    python tools/ui-kep.py 10 szabad.png         # 10: Eszközök → Szabad összeállítás
 
 A valódi beállításfájlokhoz nem nyúl: a script_dir-t ideiglenes mappára irányítja.
 """
@@ -135,6 +136,19 @@ if tab_i == 9:                                  # Eszközök: E-papír, kijelöl
     app.show(et)
     et.lb.selection_set(0, "end")
     et._sum()
+if tab_i == 10:                                 # Eszközök: Szabad összeállítás, pár oldallal
+    ft = app.tabs["Szabad összeállítás"]
+    app.show(ft)
+    d = P.open()
+    for k in range(4):
+        d.new_page(width=595, height=842).insert_text((72, 120), f"oldal {k + 1}",
+                                                      fontsize=28)
+    sp = os.path.join(TMP, "szabad.pdf")
+    d.save(sp)
+    d.close()
+    ft._add([sp])
+    ft.sel = {ft.items[1]}
+    ft._redraw()
 if tab_i == 6:                                  # Szerkesztés: Bekezdés formázása
     d = P.open()
     pg = d.new_page(width=595, height=842)
