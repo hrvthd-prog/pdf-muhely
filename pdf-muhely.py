@@ -10943,8 +10943,11 @@ class AttekintoTab(ttk.Frame):
                         "~": C_UNSORTED, "?": C_AMB}.get(txt, C_NONE)
                 if txt == "·":
                     fill = base
-                if st and len(st.pdf) > 1:
-                    txt, fill = f"{txt}×{len(st.pdf)}", C_AMB    # melyik a jó?
+                # ×n: több FELTÖLTHETŐ PDF (melyik a jó?), mint a `duplicates`. A kész
+                # formanyomtatvány aláírt szkenje (01) és fotós változata (02) együtt: EF.
+                n_up = sum(1 for p in st.pdf if file_loc(p) == "F") if st else 0
+                if n_up > 1:
+                    txt, fill = f"{txt}×{n_up}", C_AMB
                 if st and any(p in row.big for p in st.pdf):
                     txt, fill = txt + "!", C_BIG      # 5 MB fölött: nem feltölthető
                 if fill != base:          # üres cellánál a sor háttere látszik:

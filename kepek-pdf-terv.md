@@ -385,6 +385,8 @@ A `scan_depth = 1` alapértelmezés miatt az Áttekintő **ma is megtalálja** e
 
 A `!` utótag (5 MB fölött, `C_BIG` színnel) **változatlan marad**: `F!`, `~!`. Ezért nem lehetett a besorolatlan jele `!` — az már foglalt. A docx/pdf tény átkerül a tooltipbe.
 
+**A `×n` utótag (2026-12-15, hibajavítás a felhasználó jelzésére):** csak a `02_Feltoltheto` PDF-jeit számolja, mint a `duplicates`. Addig minden PDF-et számolt, ezért a kész formanyomtatvány (docx és aláírt szken a `01`-ben, a fotóval ellátott PDF a `02`-ben, 12.4–12.5) mindenkinél kétes `EF×2` lett. Most `EF`; két feltölthető példány továbbra is `F×2`. A DocGen Iratállapota ugyanígy rajzol (`DocGen/plans/TERV-pdf-muhely-atvetel.md` 8.3). GUI-teszt: „Forma Ferenc”.
+
 Érintett kód:
 
 - `DocState`: `+loc: set`, a `cell` property átírva. A `docx`/`pdf` listák maradnak (tooltip, `duplicates`).

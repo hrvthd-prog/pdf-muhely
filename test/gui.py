@@ -132,6 +132,13 @@ mkdir(bela, pm.DIR_PREP)
 BELA_UTL = pm.target_name("Nagy Béla", "Útlevél", "")
 big_pdf = os.path.join(bela_up, BELA_UTL)
 noisy_pdf(big_pdf)
+# A kész formanyomtatvány: docx és aláírt szken a 01-ben, a fotós változat a 02-ben
+ferenc = mkdir(root, "Forma Ferenc")
+FORMA = "Tartózkodási engedély formanyomtatvány"
+empty_pdf(os.path.join(mkdir(ferenc, pm.DIR_PREP), pm.target_name("Forma Ferenc", FORMA)))
+with open(os.path.join(ferenc, pm.DIR_PREP, os.path.splitext(pm.target_name("Forma Ferenc", FORMA, ""))[0] + ".docx"), "wb") as f:
+    f.write(b"PK")
+empty_pdf(os.path.join(mkdir(ferenc, pm.DIR_UP), pm.target_name("Forma Ferenc", FORMA, photo=True)))
 
 imgs = mkdir(TMP, "kepek")
 for i in range(6):                  # szélesség = azonosító: 400, 500, … 900 px
@@ -238,6 +245,20 @@ try:
     ck("két útlevél-PDF a feltölthetőben: „F×2”, 5 MB fölött: „F!”",
        "F×2" in texts and "F!" in texts,
        sorted(t for t in texts if t.startswith(("F", "E", "~"))))
+    # A ×n csak a feltölthető PDF-eket számolja (mint a duplicates): a kész formanyomtatvány
+    # aláírt szkenje (01) és fotós változata (02) együtt „EF”, nem kétes „EF×2”.
+    # (Előbb a tetejére: lent állva a szűrés üres mátrixot rajzol a következő görgetésig.)
+    cd.yview_moveto(0)
+    att._after_scroll()
+    pump(0.1)
+    att.filter_text.set("Forma Ferenc")
+    pump(0.2)
+    texts = {cd.itemcget(i, "text") for i in cd.find_all() if cd.type(i) == "text"}
+    ck("kész formanyomtatvány (01: docx + aláírt, 02: fotós): „EF”, nem „EF×2”",
+       len(att.view_rows) == 1 and "EF" in texts and not any("×" in t for t in texts),
+       sorted(t for t in texts if t.startswith(("F", "E", "~"))))
+    att.filter_text.set("")
+    pump(0.2)
 
     # Rendezés: előnézet a besorolatlan fájlokról, mozgatás nélkül is bezárható
     lapos = mkdir(root, "Lapos Lajos")
