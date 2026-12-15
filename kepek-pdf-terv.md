@@ -697,6 +697,14 @@ bélyegzés bármiért nem megy, **tiszta másolat kerül ki** (az üzenet vég�
   átláthatóságot továbbra is a mappaszerkezet adja.
 - **Ütközéskor a fájlnév nyer.** Ha a név felismerhető, a bélyeget meg sem
   nézzük: egy igazság van, a második csak ott szólal meg, ahol az első hallgat.
+- **Hibajavítás (2026-12-15, K7):** a DocGen 09_OIF_kerelmek szerkezetében a
+  dolgozó relatív úttal jön (`01_Hosszabbitasok\2027.02\Kiss Anna`, `worker_dirs`).
+  A bélyegbe a név kerül (`dolgozo_nev`), a `stamp_pdf_file` ellenőrzése viszont a
+  teljes utat vetette vele, ezért ott minden bélyegzés „sikertelen” lett, és az
+  Iktató (az Összeállító, a Rendezés is) bélyeg nélküli másolatot írt ki. Kárt nem
+  okozott, mert a szabványos nevet a név alapján ismerjük fel. Most a névvel vet;
+  önteszt: „relatív dolgozói út”. A DocGen iktatása (P1) eleve jól bélyegez; ott
+  derült ki, a két program kimenetének összevetésekor.
 
 ### 13.6 Hat kért funkció (2026-10-01)
 

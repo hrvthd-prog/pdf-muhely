@@ -217,9 +217,10 @@ def stamp_pdf_file(path: str, who: str, doc_type: str, rule_id: str = "",
             d.close()
         d = pymupdf.open(path)
         try:
+            # A bélyegbe a NÉV kerül (dolgozo_nev), nem a relatív út: azzal kell vetni.
             ok = (d.page_count == pages and
                   parse_stamp((d.metadata or {}).get("keywords") or "").get("dolgozo")
-                  == re.sub(r"[;=]", " ", who or "").strip())
+                  == re.sub(r"[;=]", " ", dolgozo_nev(who)).strip())
         finally:
             d.close()
         return ok
@@ -14685,6 +14686,17 @@ def _selftest() -> int:
            has_docgen_stamp(f) and pages == 2, (has_docgen_stamp(f), pages))
         ck("a fájlból visszaolvasva ugyanaz",
            read_stamp(f)["tipus"] == "Meghatalmazás", read_stamp(f))
+        # A DocGen 09_OIF_kerelmek szerkezetében a dolgozó relatív úttal jön (worker_dirs); a
+        # bélyegbe a név kerül, és az ellenőrzés is azzal vessen. 2026-12-15-ig a teljes utat
+        # vetette, ezért ott az Iktató mindig bélyeg nélkül iktatott.
+        g = os.path.join(td, "b.pdf")
+        d = pymupdf.open()
+        d.new_page()
+        d.save(g)
+        d.close()
+        ck("relatív dolgozói út (09_OIF_kerelmek): a bélyegzés sikerül, a név kerül bele",
+           stamp_pdf_file(g, "01_Hosszabbitasok\\2027.02\\Kiss;Anna", "Útlevél", "utlevel", DIR_UP)
+           and read_stamp(g).get("dolgozo") == "Kiss Anna", read_stamp(g))
         ck("bélyeg nélküli és nem létező fájl -> üres",
            read_stamp(os.path.join(td, "nincs.pdf")) == {})
 
