@@ -98,6 +98,19 @@ def open_checked(path: str):
     return doc
 
 
+def isolate_page(page):
+    """A lap eredeti tartalmát q…Q közé zárja, mielőtt írunk rá. A Google Docs (Skia)
+    és a „Microsoft Print to PDF” lezáratlan y-tükrözéssel kezd (`1 0 0 -1 0 842 cm`);
+    a PyMuPDF a beírt szöveget, képet a tartalom VÉGÉRE fűzi, így az örökölte, és
+    fejjel lefelé, a tükörképi helyre került. A page.wrap_contents() ezt nem javítja:
+    csak a q/Q párosságát nézi, a cm-et nem.
+    ponytail: feltétel nélkül zár — irat-megnyitásonként egy szinttel mélyebb a q/Q;
+    ha valaha számítana, a tartalom tokenjeiből kell eldönteni, kell-e zárni."""
+    page.wrap_contents()                       # előbb a hiányzó q/Q pótlása
+    pymupdf.TOOLS._insert_contents(page, b"q\n", False)
+    pymupdf.TOOLS._insert_contents(page, b"\nQ\n", True)
+
+
 # ── felületi paletta (kepek-pdf-terv.md 13.7) ───────────────────────────────
 # Egy helyen minden szín: a ttk-téma, a vásznak és a mátrix is ebből él, így nem
 # csúszhat szét a kétféle rajzolás (widget vs. canvas).
@@ -1722,6 +1735,7 @@ class PlacerTab(ttk.Frame):
         out = open_checked(self.src_path)
         try:
             page = out[self.page_no]
+            isolate_page(page)
             rot = page.rotation
             target = rect * page.derotation_matrix if rot else rect
             # Az előnézet (y lefelé) pozitív szöge óramutató szerinti, a show_pdf_page-é
@@ -6629,6 +6643,8 @@ class EditorTab(_BoxTool, _SearchTool, _PiiTool, _DecorTool, _FormTool, _OcrTool
             # (Windowson a nyitott fájl nem cserélhető le).
             doc = pymupdf.open("pdf", src.tobytes())
             src.close()
+            for pg in doc:
+                isolate_page(pg)
         except Exception as e:
             messagebox.showerror("Hiba", f"A PDF nem nyitható meg:\n{e}")
             return False
@@ -15180,6 +15196,19 @@ def _selftest() -> int:
     ck("mező a pontnál", field_at(pg, 100, 130).field_name == "date_of_birth_year#1")
     rename_field(d, field_at(pg, 100, 130), "employment_start_year#1")
     ck("átnevezés", field_at(pg, 100, 130).field_name == "employment_start_year#1")
+    # Google Docs / Print to PDF: a lap lezáratlan y-tükrözéssel kezd — az új szöveg
+    # ne örökölje (fejjel lefelé, a tükörképi helyre került).
+    fd = pymupdf.open()
+    fp = fd.new_page(width=595, height=842)
+    pymupdf.TOOLS._insert_contents(fp, b"1 0 0 -1 0 842 cm 0 0 m 1 1 l S", True)
+    isolate_page(fp)
+    add_text(fp, (100, 100), "Tukor proba", pymupdf.Font("helv"), 10)
+    write_box(fp, PlacedBox(0, (100, 200, 300, 260), [[("Doboz proba", False, False, False)]]))
+    fb = {s["text"]: s["bbox"] for b in fp.get_text("dict")["blocks"]
+          for ln in b.get("lines", []) for s in ln["spans"]}
+    ck("tükrözött lap: a szöveg és a doboz a helyén (nem fejjel lefelé)",
+       85 < fb.get("Tukor proba", (0, 0))[1] < 100 and
+       200 <= fb.get("Doboz proba", (0, 0))[1] < 215, fb)
     add_text(pg, (60, 400), "Új sor itt", edit_font("Calibri"), 10.5)
     ck("a szövegrétegben rendes szóköz (nem U+00A0), Calibrivel is",
        "Új sor itt" in pg.get_text(), repr(pg.get_text()[-20:]))
